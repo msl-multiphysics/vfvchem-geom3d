@@ -1,0 +1,10 @@
+[package]
+name = "vfvchem_geom3d"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+thiserror = "1"
+earcutr = "0.5"
+kiss3d = { version = "0.47", features = ["egui"] }
+pollster = "1"
