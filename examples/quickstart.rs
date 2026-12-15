@@ -15,11 +15,11 @@ fn main() -> Result<(), VFVChemError> {
     let mut geom = Geometry::new()?;
     let box_id = geom.add_box(-1.0, -1.0, -1.0, 1.0, 1.0, 1.0)?;
     let cyl_id = geom.add_cyl((0.0, 0.0, -1.0), 0.4, 2.0, Axis::ZAxis, 24)?;
-    let sid = geom.oper_diff(box_id, cyl_id)?;  // cube with cylindrical hole
+    let rid = geom.oper_diff(box_id, cyl_id)?;  // cube with cylindrical hole
 
-    // create group, register solid, then convert
+    // create group, register region, then convert
     let mut grp = Group::new()?;
-    grp.add_sol(sid)?;
+    grp.add_reg(rid)?;
     grp.convert(&geom)?;
 
     // plot default domain, boundary, and interface groups
@@ -30,10 +30,11 @@ fn main() -> Result<(), VFVChemError> {
     // after merging groups, remove the first plot() call
 
     // merge and relabel groups
+    // dom_m <- dom_0
     grp.merge_dom("m", &["0"])?;
 
     // plot to confirm the merged groups
-    // grp.plot()?;
+    grp.plot()?;
 
     // export to obj file
     grp.write("examples/quickstart.obj")?;

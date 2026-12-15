@@ -6,7 +6,7 @@ pub struct Group {
     // conversion state
     pub is_conv: bool,  // true after convert
     pub res: f64,       // resolution
-    pub sid_list: Vec<usize>,  // staged solid ids
+    pub rid_list: Vec<usize>,  // staged region ids
 
     // points and faces
     pub vid_pos: Vec<Point>,  // vid -> (x, y, z)
@@ -26,17 +26,17 @@ impl Group {
         Ok(grp)
     }
 
-    pub fn add_sol(&mut self, sid: usize) -> Result<(), VFVChemError> {
+    pub fn add_reg(&mut self, rid: usize) -> Result<(), VFVChemError> {
         // input checking
         if self.is_conv {
             return Err(VFVChemError::AlreadyConverted {});
         }
-        if self.sid_list.contains(&sid) {
-            return Err(VFVChemError::SolidAlreadyStaged { sid });
+        if self.rid_list.contains(&rid) {
+            return Err(VFVChemError::RegionAlreadyStaged { rid });
         }
 
-        // stage solid id
-        self.sid_list.push(sid);
+        // stage region id
+        self.rid_list.push(rid);
         Ok(())
     }
 
@@ -142,22 +142,25 @@ fn _convert_grp(grp: &mut Group, geom: &Geometry) -> Result<(), VFVChemError> {
     if grp.is_conv {
         return Err(VFVChemError::AlreadyConverted {});
     }
-    if grp.sid_list.is_empty() {
-        return Err(VFVChemError::NoSolids {});
+    if grp.rid_list.is_empty() {
+        return Err(VFVChemError::NoRegions {});
     }
-    for &sid in grp.sid_list.iter() {
-        if sid >= geom.sid_list.len() {
-            return Err(VFVChemError::InvalidSolid { sid });
+    for &rid in grp.rid_list.iter() {
+        if rid >= geom.rid_list.len() {
+            return Err(VFVChemError::InvalidRegion { rid });
         }
     }
 
-    // copy used vertices and faces from staged solids
-    let mut dom_faces = _copy_sol(grp, geom)?;
+    // copy used vertices and faces from staged regions
+    let mut dom_faces = _copy_reg(grp, geom)?;
 
     // split cross-domain coplanar overlaps
     _split_overlaps(grp, &mut dom_faces);
 
-    // register domains in add_sol order
+    // merge coplanar same-patch fragments into simple polygons
+    merge_coplanar_faces(grp, &mut dom_faces);
+
+    // register domains in add_reg order
     let mut dom_fids_list = Vec::with_capacity(dom_faces.len());
     for (i, faces) in dom_faces.into_iter().enumerate() {
         let mut fids = Vec::with_capacity(faces.len());
@@ -178,7 +181,7 @@ fn _convert_grp(grp: &mut Group, geom: &Geometry) -> Result<(), VFVChemError> {
     for (dom_idx, fids) in dom_fids_list.iter().enumerate() {
     for &fid in fids.iter() {
         let face = &grp.fid_list[fid];
-        let key = _face_key(&face.vid_outer);
+        let key = face_key(&face.vid_outer);
         face_owners.entry(key.clone()).or_default().insert(dom_idx);
         face_pids.entry(key.clone()).or_default().insert(face.pid);
         face_fid.entry(key).or_insert(fid);
@@ -191,7 +194,7 @@ fn _convert_grp(grp: &mut Group, geom: &Geometry) -> Result<(), VFVChemError> {
     let mut seen_itf = HashSet::new();
 
     for (fid, face) in grp.fid_list.iter().enumerate() {
-        let key = _face_key(&face.vid_outer);
+        let key = face_key(&face.vid_outer);
         let owners = face_owners.get(&key).cloned().unwrap_or_default();
 
         // bnd: all unique faces
@@ -202,9 +205,9 @@ fn _convert_grp(grp: &mut Group, geom: &Geometry) -> Result<(), VFVChemError> {
         // itf: shared faces with >= 2 owners
         if owners.len() >= 2 {
             if seen_itf.insert(key) {
-                let pids = face_pids.get(&_face_key(&face.vid_outer)).cloned().unwrap_or_default();
+                let pids = face_pids.get(&face_key(&face.vid_outer)).cloned().unwrap_or_default();
                 // use the canonical fid from first occurrence
-                let canon = *face_fid.get(&_face_key(&face.vid_outer)).unwrap_or(&fid);
+                let canon = *face_fid.get(&face_key(&face.vid_outer)).unwrap_or(&fid);
                 itf_buckets.entry((pids, owners)).or_default().push(canon);
             }
         }
@@ -228,25 +231,25 @@ fn _convert_grp(grp: &mut Group, geom: &Geometry) -> Result<(), VFVChemError> {
     Ok(())
 }
 
-fn _copy_sol(grp: &mut Group, geom: &Geometry) -> Result<Vec<Vec<Face>>, VFVChemError> {
+fn _copy_reg(grp: &mut Group, geom: &Geometry) -> Result<Vec<Vec<Face>>, VFVChemError> {
     // set resolution
     grp.res = geom.res;
 
-    // copy faces from each staged solid
-    let n_sol = grp.sid_list.len();
-    let mut dom_faces = Vec::with_capacity(n_sol);
-    for i in 0..n_sol {
-        let sid = grp.sid_list[i];
-        let solid = &geom.sid_list[sid];
+    // copy faces from each staged region
+    let n_reg = grp.rid_list.len();
+    let mut dom_faces = Vec::with_capacity(n_reg);
+    for i in 0..n_reg {
+        let rid = grp.rid_list[i];
+        let region = &geom.rid_list[rid];
         let mut faces = Vec::new();
 
         // outer shell
-        for &fid in solid.fid_outer.iter() {
+        for &fid in region.fid_outer.iter() {
             faces.push(_remap_face(grp, geom, &geom.fid_list[fid]));
         }
 
         // cavity shells
-        for shell in solid.fid_inner.iter() {
+        for shell in region.fid_inner.iter() {
         for &fid in shell.iter() {
             faces.push(_remap_face(grp, geom, &geom.fid_list[fid]));
         }}
@@ -369,25 +372,3 @@ fn _group_sort_key(grp: &Group, fids: &[usize]) -> (i64, i64, i64, i64) {
     (bx, by, bz, fids.len() as i64)
 }
 
-fn _face_key(vids: &[usize]) -> Vec<usize> {
-    // canonical undirected key: min rotation of forward vs reverse
-    if vids.is_empty() {
-        return Vec::new();
-    }
-    let mut forward = vids.to_vec();
-    let mut reverse: Vec<usize> = vids.iter().rev().copied().collect();
-
-    let rotate_min = |ring: &mut Vec<usize>| {
-        if let Some((idx, _)) = ring.iter().enumerate().min_by_key(|&(_, v)| v) {
-            ring.rotate_left(idx);
-        }
-    };
-    rotate_min(&mut forward);
-    rotate_min(&mut reverse);
-
-    if reverse < forward {
-        reverse
-    } else {
-        forward
-    }
-}

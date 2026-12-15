@@ -22,7 +22,7 @@ pub fn new_extrude(
         return Err(VFVChemError::InvalidExtrude {});
     }
 
-    Ok(extrude_prism(origin, &ring_uv, length, axis))
+    Ok(extrude_prism(origin, &ring_uv, length, axis, false))
 }
 
 pub(crate) fn axis_frame(axis: Axis) -> ((f64, f64, f64), (f64, f64, f64), (f64, f64, f64)) {
@@ -39,6 +39,7 @@ pub(crate) fn extrude_prism(
     ring_uv: &[(f64, f64)],
     length: f64,
     axis: Axis,
+    merge_walls: bool,
 ) -> FacePatchList {
     let n = ring_uv.len();
     let (ax, u, v) = axis_frame(axis);
@@ -63,7 +64,7 @@ pub(crate) fn extrude_prism(
         ));
     }
 
-    let mut faces = Vec::with_capacity(n + 2);
+    let mut faces = Vec::with_capacity(if merge_walls { 3 } else { n + 2 });
 
     // bottom cap: reverse ring so outward is -axis
     let mut bot_face = Vec::with_capacity(n);
@@ -71,15 +72,26 @@ pub(crate) fn extrude_prism(
     for i in (1..n).rev() {
         bot_face.push(bottom[i]);
     }
-    faces.push(bot_face);
+    faces.push(vec![bot_face]);
 
     // top cap: same angular order so outward is +axis
-    faces.push(top.clone());
+    faces.push(vec![top.clone()]);
 
-    // wall quads: one patch per side
-    for i in 0..n {
-        let j = (i + 1) % n;
-        faces.push(vec![bottom[i], bottom[j], top[j], top[i]]);
+    // wall quads
+    if merge_walls {
+        // one patch for all side rectangles
+        let mut walls = Vec::with_capacity(n);
+        for i in 0..n {
+            let j = (i + 1) % n;
+            walls.push(vec![bottom[i], bottom[j], top[j], top[i]]);
+        }
+        faces.push(walls);
+    } else {
+        // one patch per side
+        for i in 0..n {
+            let j = (i + 1) % n;
+            faces.push(vec![vec![bottom[i], bottom[j], top[j], top[i]]]);
+        }
     }
 
     faces

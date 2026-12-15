@@ -12,23 +12,23 @@ pub enum VFVChemError {
     #[error("Group is not converted")]
     NotConverted {},
 
-    #[error("No solids are staged for conversion")]
-    NoSolids {},
+    #[error("No regions are staged for conversion")]
+    NoRegions {},
 
-    #[error("Solid id {sid} is already staged")]
-    SolidAlreadyStaged { sid: usize },
+    #[error("Region id {rid} is already staged")]
+    RegionAlreadyStaged { rid: usize },
 
-    #[error("Invalid solid id {sid}")]
-    InvalidSolid { sid: usize },
+    #[error("Invalid region id {rid}")]
+    InvalidRegion { rid: usize },
 
     #[error("Ambiguous topology while assembling shells")]
     AmbiguousTopology {},
 
-    #[error("Boolean operation produced no solid")]
+    #[error("Boolean operation produced no region")]
     EmptyResult {},
 
-    #[error("Boolean operation produced {count} solids; expected 1")]
-    MultipleSolids { count: usize },
+    #[error("Boolean operation produced {count} regions; expected 1")]
+    MultipleRegions { count: usize },
 
     #[error("Face triangulation failed")]
     TriangulationFailed {},

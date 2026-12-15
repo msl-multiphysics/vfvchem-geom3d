@@ -17,15 +17,15 @@ struct TaggedPoly {
     from_a: bool,
 }
 
-pub fn boolean_op(geom: &mut Geometry, sid0: usize, sid1: usize, kind: OpKind) -> Result<usize, VFVChemError> {
+pub fn boolean_op(geom: &mut Geometry, rid0: usize, rid1: usize, kind: OpKind) -> Result<usize, VFVChemError> {
     // input checking
-    if sid0 >= geom.sid_list.len() || sid1 >= geom.sid_list.len() {
-        return Err(VFVChemError::InvalidSolid { sid: sid0.max(sid1) });
+    if rid0 >= geom.rid_list.len() || rid1 >= geom.rid_list.len() {
+        return Err(VFVChemError::InvalidRegion { rid: rid0.max(rid1) });
     }
 
-    // collect faces from both solids
-    let faces_a = collect_faces(geom, sid0, true);
-    let faces_b = collect_faces(geom, sid1, false);
+    // collect faces from both regions
+    let faces_a = collect_faces(geom, rid0, true);
+    let faces_b = collect_faces(geom, rid1, false);
     if faces_a.is_empty() && faces_b.is_empty() {
         return Err(VFVChemError::EmptyResult {});
     }
@@ -61,13 +61,13 @@ pub fn boolean_op(geom: &mut Geometry, sid0: usize, sid1: usize, kind: OpKind) -
         let pout = add(center, scale(n, eps));
         let pin = sub(center, scale(n, eps));
 
-        let out_r = in_result(geom, sid0, sid1, kind, pout);
-        let in_r = in_result(geom, sid0, sid1, kind, pin);
+        let out_r = in_result(geom, rid0, rid1, kind, pout);
+        let in_r = in_result(geom, rid0, rid1, kind, pin);
         if out_r == in_r {
             continue;
         }
 
-        // orient so solid lies on the inward (-normal) side
+        // orient so region lies on the inward (-normal) side
         let poly = if in_r {
             frag.poly
         } else {
@@ -86,14 +86,14 @@ pub fn boolean_op(geom: &mut Geometry, sid0: usize, sid1: usize, kind: OpKind) -
     }
 
     // step 3: register faces and assemble shells
-    let sid = assemble_solid(geom, &kept)?;
-    Ok(sid)
+    let rid = assemble_region(geom, &kept)?;
+    Ok(rid)
 }
 
-fn collect_faces(geom: &Geometry, sid: usize, from_a: bool) -> Vec<TaggedPoly> {
-    let solid = &geom.sid_list[sid];
+fn collect_faces(geom: &Geometry, rid: usize, from_a: bool) -> Vec<TaggedPoly> {
+    let region = &geom.rid_list[rid];
     let mut out = Vec::new();
-    for &fid in solid.fid_outer.iter() {
+    for &fid in region.fid_outer.iter() {
         let face = &geom.fid_list[fid];
         out.push(TaggedPoly {
             pid: face.pid,
@@ -101,7 +101,7 @@ fn collect_faces(geom: &Geometry, sid: usize, from_a: bool) -> Vec<TaggedPoly> {
             from_a,
         });
     }
-    for shell in solid.fid_inner.iter() {
+    for shell in region.fid_inner.iter() {
         for &fid in shell.iter() {
             let face = &geom.fid_list[fid];
             out.push(TaggedPoly {
@@ -114,9 +114,9 @@ fn collect_faces(geom: &Geometry, sid: usize, from_a: bool) -> Vec<TaggedPoly> {
     out
 }
 
-fn in_result(geom: &Geometry, sid0: usize, sid1: usize, kind: OpKind, p: (f64, f64, f64)) -> bool {
-    let ia = solid_contains(geom, sid0, p);
-    let ib = solid_contains(geom, sid1, p);
+fn in_result(geom: &Geometry, rid0: usize, rid1: usize, kind: OpKind, p: (f64, f64, f64)) -> bool {
+    let ia = region_contains(geom, rid0, p);
+    let ib = region_contains(geom, rid1, p);
     match kind {
         OpKind::Inter => ia && ib,
         OpKind::Union => ia || ib,
@@ -124,14 +124,14 @@ fn in_result(geom: &Geometry, sid0: usize, sid1: usize, kind: OpKind, p: (f64, f
     }
 }
 
-pub fn solid_contains(geom: &Geometry, sid: usize, point: (f64, f64, f64)) -> bool {
+pub fn region_contains(geom: &Geometry, rid: usize, point: (f64, f64, f64)) -> bool {
     // on-boundary counts as inside
-    let solid = &geom.sid_list[sid];
+    let region = &geom.rid_list[rid];
     let mut faces = Vec::new();
-    for &fid in solid.fid_outer.iter() {
+    for &fid in region.fid_outer.iter() {
         faces.push(Poly3::from_face(geom, &geom.fid_list[fid]));
     }
-    for shell in solid.fid_inner.iter() {
+    for shell in region.fid_inner.iter() {
         for &fid in shell.iter() {
             faces.push(Poly3::from_face(geom, &geom.fid_list[fid]));
         }
@@ -246,7 +246,7 @@ fn face_key(face: &Poly3) -> (i64, i64, i64, i64) {
     )
 }
 
-fn assemble_solid(geom: &mut Geometry, kept: &[TaggedPoly]) -> Result<usize, VFVChemError> {
+fn assemble_region(geom: &mut Geometry, kept: &[TaggedPoly]) -> Result<usize, VFVChemError> {
     // register faces into geometry (world -> quantized)
     let h = geom.res;
     let mut face_ids = Vec::with_capacity(kept.len());
@@ -290,8 +290,8 @@ fn assemble_solid(geom: &mut Geometry, kept: &[TaggedPoly]) -> Result<usize, VFV
     let parents = shell_parents(geom, &shells, &volumes);
     let depths = loop_depths(&parents);
 
-    // even depth -> outer solids; odd -> cavities of immediate parent
-    let mut solids = Vec::new();
+    // even depth -> outer regions; odd -> cavities of immediate parent
+    let mut regions = Vec::new();
     for (i, shell) in shells.iter().enumerate() {
         if depths[i] % 2 != 0 {
             continue;
@@ -302,19 +302,19 @@ fn assemble_solid(geom: &mut Geometry, kept: &[TaggedPoly]) -> Result<usize, VFV
                 fid_inner.push(shells[j].clone());
             }
         }
-        solids.push(Solid {
+        regions.push(Region {
             fid_outer: shell.clone(),
             fid_inner,
         });
     }
 
-    if solids.len() != 1 {
-        return Err(VFVChemError::MultipleSolids { count: solids.len() });
+    if regions.len() != 1 {
+        return Err(VFVChemError::MultipleRegions { count: regions.len() });
     }
 
-    let sid = geom.sid_list.len();
-    geom.sid_list.push(solids.pop().unwrap());
-    Ok(sid)
+    let rid = geom.rid_list.len();
+    geom.rid_list.push(regions.pop().unwrap());
+    Ok(rid)
 }
 
 fn clean_ring(vids: Vec<usize>) -> Vec<usize> {

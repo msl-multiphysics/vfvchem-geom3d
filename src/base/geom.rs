@@ -9,7 +9,7 @@ pub const EPS_PLANE: f64 = 4.0;  // coplanarity tolerance in grid units
 // vertex - 3D quantized point
 // plane - geometric source of truth for a face
 // face - planar polygon with holes and patch id
-// solid - outer shell plus cavity shells
+// region - outer shell plus cavity shells
 pub type Point = (i64, i64, i64);  // quantized (x, y, z)
 
 #[derive(Clone, Copy, Default)]
@@ -29,12 +29,12 @@ pub struct Face {
 }
 
 #[derive(Default)]
-pub struct Solid {
+pub struct Region {
     pub fid_outer: Vec<usize>,       // outer shell face ids
     pub fid_inner: Vec<Vec<usize>>,  // cavity shells
 }
 
-// geometry - collection of vertices, faces, and solids
+// geometry - collection of vertices, faces, and regions
 #[derive(Default)]
 pub struct Geometry {
     // resolution
@@ -49,7 +49,7 @@ pub struct Geometry {
     // faces can be duplicated; may repeat if existing
     pub num_patch: usize,      // next patch id
     pub fid_list: Vec<Face>,   // fid -> face
-    pub sid_list: Vec<Solid>,  // sid -> solid
+    pub rid_list: Vec<Region>,  // rid -> region
 }
 
 impl Geometry {
@@ -68,8 +68,8 @@ impl Geometry {
     // shapes
     pub fn add_box(&mut self, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64) -> Result<usize, VFVChemError> {
         let faces = new_box(x0, y0, z0, x1, y1, z1)?;
-        add_solid(self, faces)?;
-        Ok(self.sid_list.len() - 1)
+        add_region(self, faces)?;
+        Ok(self.rid_list.len() - 1)
     }
 
     pub fn add_cyl(
@@ -81,8 +81,8 @@ impl Geometry {
         n_seg: usize,
     ) -> Result<usize, VFVChemError> {
         let faces = new_cyl(origin, radius, length, axis, n_seg)?;
-        add_solid(self, faces)?;
-        Ok(self.sid_list.len() - 1)
+        add_region(self, faces)?;
+        Ok(self.rid_list.len() - 1)
     }
 
     pub fn add_extrude(
@@ -93,22 +93,22 @@ impl Geometry {
         axis: Axis,
     ) -> Result<usize, VFVChemError> {
         let faces = new_extrude(origin, ring_uv, length, axis)?;
-        add_solid(self, faces)?;
-        Ok(self.sid_list.len() - 1)
+        add_region(self, faces)?;
+        Ok(self.rid_list.len() - 1)
     }
 
     // operators
-    pub fn oper_diff(&mut self, sid0: usize, sid1: usize) -> Result<usize, VFVChemError> {
-        let sid = diff(self, sid0, sid1)?;
-        Ok(sid)
+    pub fn oper_diff(&mut self, rid0: usize, rid1: usize) -> Result<usize, VFVChemError> {
+        let rid = diff(self, rid0, rid1)?;
+        Ok(rid)
     }
-    pub fn oper_inter(&mut self, sid0: usize, sid1: usize) -> Result<usize, VFVChemError> {
-        let sid = inter(self, sid0, sid1)?;
-        Ok(sid)
+    pub fn oper_inter(&mut self, rid0: usize, rid1: usize) -> Result<usize, VFVChemError> {
+        let rid = inter(self, rid0, rid1)?;
+        Ok(rid)
     }
-    pub fn oper_union(&mut self, sid0: usize, sid1: usize) -> Result<usize, VFVChemError> {
-        let sid = union(self, sid0, sid1)?;
-        Ok(sid)
+    pub fn oper_union(&mut self, rid0: usize, rid1: usize) -> Result<usize, VFVChemError> {
+        let rid = union(self, rid0, rid1)?;
+        Ok(rid)
     }
 
     // get or insert vertex id for quantized point

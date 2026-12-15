@@ -24,5 +24,5 @@ pub fn new_cyl(
         ring_uv.push((radius * ang.cos(), radius * ang.sin()));
     }
 
-    Ok(extrude_prism(origin, &ring_uv, length, axis))
+    Ok(extrude_prism(origin, &ring_uv, length, axis, true))
 }

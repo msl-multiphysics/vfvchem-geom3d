@@ -121,8 +121,8 @@ async fn _plot_grp(grp: &Group) -> Result<(), VFVChemError> {
     let eye = center + Vec3::new(radius, -radius, radius);
     let mut camera = OrbitCamera3d::new_with_frustum(
         std::f32::consts::FRAC_PI_4,
-        (radius * 0.01).max(0.01),
-        (radius * 20.0).max(10.0),
+        (radius * 0.01).max(1e-6),
+        (radius * 20.0).max(1e-3),
         eye,
         center,
     );
@@ -166,7 +166,8 @@ async fn _plot_grp(grp: &Group) -> Result<(), VFVChemError> {
         window.draw_line(axis_origin, axis_origin + Vec3::Y * axis_len, GREEN, 2.0, false);
         window.draw_line(axis_origin, axis_origin + Vec3::Z * axis_len, BLUE, 2.0, false);
 
-        let win_size = window.size().as_vec2();
+        let scale = window.scale_factor() as f32;
+        let win_size = window.size().as_vec2() / scale;
 
         window.draw_ui(|ctx| {
             egui::Window::new("Controls")
@@ -316,7 +317,7 @@ fn _camera_fit(pts: &[(f64, f64, f64)]) -> (Vec3, f32) {
         max = max.max(v);
     }
     let center = (min + max) * 0.5;
-    let radius = (max - min).length().max(1.0) * 0.75;
+    let radius = (max - min).length().max(1e-6) * 0.75;
     (center, radius)
 }
 

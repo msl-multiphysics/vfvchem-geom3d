@@ -1,6 +1,6 @@
 use vfvchem_geom3d::*;
 
-/// Backward-facing step channel (extruded)
+/// Backward-facing step channel
 /// Run with: `cargo run --release --example step`
 ///
 /// Domains:
@@ -15,19 +15,29 @@ use vfvchem_geom3d::*;
 /// bnd_k - back
 
 fn main() -> Result<(), VFVChemError> {
-    // create geometry as union of two boxes
+    // create geometry
     let mut geom = Geometry::new()?;
     let box_i = geom.add_box(0.00, 0.00, 0.05, 0.10, 0.10, 0.10)?;  // inlet block
     let box_o = geom.add_box(0.10, 0.00, 0.00, 0.60, 0.10, 0.10)?;  // outlet block
-    let sid = geom.oper_union(box_i, box_o)?;  // flow channel
+    let rid = geom.oper_union(box_i, box_o)?;  // flow channel
 
-    // create group, register solid, then convert
+    // create group, register region, then convert
     let mut grp = Group::new()?;
-    grp.add_sol(sid)?;
+    grp.add_reg(rid)?;
     grp.convert(&geom)?;
+
+    // plot default domain, boundary, and interface groups
+    // grp.plot()?;
+
+    // IMPORTANT: only one plot() call is allowed at a time
+    // when creating a geometry, use plot() to view the default groups
+    // after merging groups, remove the first plot() call
 
     // merge and relabel groups
     grp.merge_dom("f", &["0"])?;
+
+    // plot to confirm the merged groups
+    grp.plot()?;
 
     // export to obj file
     grp.write("examples/step.obj")?;

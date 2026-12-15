@@ -25,13 +25,14 @@ pub fn new_box(
     ];
 
     // six outward quads: -x +x -y +y -z +z
+    // one patch per face
     let faces = vec![
-        vec![v[0], v[4], v[7], v[3]], // -x
-        vec![v[1], v[2], v[6], v[5]], // +x
-        vec![v[0], v[1], v[5], v[4]], // -y
-        vec![v[3], v[7], v[6], v[2]], // +y
-        vec![v[0], v[3], v[2], v[1]], // -z
-        vec![v[4], v[5], v[6], v[7]], // +z
+        vec![vec![v[0], v[4], v[7], v[3]]], // -x
+        vec![vec![v[1], v[2], v[6], v[5]]], // +x
+        vec![vec![v[0], v[1], v[5], v[4]]], // -y
+        vec![vec![v[3], v[7], v[6], v[2]]], // +y
+        vec![vec![v[0], v[3], v[2], v[1]]], // -z
+        vec![vec![v[4], v[5], v[6], v[7]]], // +z
     ];
 
     Ok(faces)
