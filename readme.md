@@ -16,8 +16,6 @@ This is the 3D geometry creation utility. The solver itself may be found [here](
 ## Features
 - Creates `.obj` files representing 3D geometries for use in VFVChem.
 - Geometries may have multiple domains, boundaries, and interfaces.
-- Primitives: box, extruded polyline, and cylinder (extruded n-gon).
-- Boolean operators: union, intersection, and difference.
 
 ## Examples
 Download the project, change to the `vfvchem_geom3d` directory, and run the `quickstart.rs` example:
